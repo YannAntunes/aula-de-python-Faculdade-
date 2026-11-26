@@ -9,17 +9,82 @@ from sklearn.metrics import accuracy_score
 
 
 TRADUCAO_CATEGORIAS = {
-    "historic_number_one": "Nº 1 Histórico (#1) [historic_number_one]",
-    "top_ten_smash": "Sucesso Top 10 (#2 a #10) [top_ten_smash]",
-    "top_forty_hit": "Hit Top 40 (#11 a #40) [top_forty_hit]",
-    "hot_100_entry": "Entrada na Hot 100 (#41 a #100) [hot_100_entry]",
+    "historic_number_one": "Nº 1 Histórico (#1)",
+    "top_ten_smash": "Top 10 (#2 a #10)",
+    "top_forty_hit": "Top 40 (#11 a #40)",
+    "hot_100_entry": "Entrada na Hot 100 (#41 a #100)",
 }
 
 TRADUCAO_EPOCAS = {
-    "golden_rock_soul_era": "Era de Ouro do Rock & Soul (1958–1979)",
+    "golden_rock_soul_era": "Era de Ouro Rock & Soul (1958–1979)",
     "mtv_synth_pop_boom": "Era MTV & Synth-Pop (1980–1999)",
-    "digital_streaming_explosion": "Explosão Digital & Streaming (2000–2014)",
-    "hyper_streaming_short_form_era": "Hiper-Streaming & Vídeos Curtos (2015+)",
+    "digital_streaming_explosion": "Era Digital & Streaming (2000–2014)",
+    "hyper_streaming_short_form_era": "Hiper-Streaming Atual (2015+)",
+}
+
+EPOCA_PARA_CHAVE = {v: k for k, v in TRADUCAO_EPOCAS.items()}
+
+PERFIS_EXTERNOS = {
+    "Pop Dançante (Hit Atual)": {
+        "musica": "Midnight Horizon (Inédita)",
+        "artista": "Aurora Synth",
+        "duracao_s": "198",
+        "popularidade": "88",
+        "danceability": "0.78",
+        "energy": "0.82",
+        "valence": "0.68",
+        "tempo": "124",
+        "loudness": "-4.5",
+        "acousticness": "0.04",
+        "speechiness": "0.055",
+        "instrumentalness": "0.0",
+        "liveness": "0.11",
+        "key": "1",
+        "mode": "Maior (1)",
+        "time_signature": "4",
+        "explicita": "Não",
+        "epoca": "Hiper-Streaming Atual (2015+)",
+    },
+    "Balada Acústica": {
+        "musica": "Chuva na Janela",
+        "artista": "Duo Acústico",
+        "duracao_s": "235",
+        "popularidade": "62",
+        "danceability": "0.42",
+        "energy": "0.31",
+        "valence": "0.25",
+        "tempo": "78",
+        "loudness": "-9.2",
+        "acousticness": "0.84",
+        "speechiness": "0.032",
+        "instrumentalness": "0.002",
+        "liveness": "0.10",
+        "key": "4",
+        "mode": "Menor (0)",
+        "time_signature": "4",
+        "explicita": "Não",
+        "epoca": "Era Digital & Streaming (2000–2014)",
+    },
+    "Rap / Trap Energético": {
+        "musica": "Noite na Cidade",
+        "artista": "MC Horizonte",
+        "duracao_s": "175",
+        "popularidade": "81",
+        "danceability": "0.86",
+        "energy": "0.74",
+        "valence": "0.49",
+        "tempo": "140",
+        "loudness": "-5.1",
+        "acousticness": "0.08",
+        "speechiness": "0.28",
+        "instrumentalness": "0.0",
+        "liveness": "0.14",
+        "key": "7",
+        "mode": "Menor (0)",
+        "time_signature": "4",
+        "explicita": "Sim",
+        "epoca": "Hiper-Streaming Atual (2015+)",
+    },
 }
 
 
@@ -142,13 +207,12 @@ def carregar_ou_exportar_modelo(caminho_modelo: Path, caminho_tratado: Path):
 class SistemaBillboardApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Billboard Hot 100 — Classificador Random Forest")
-        self.root.geometry("1120x740")
+        self.root.title("Billboard Hot 100 — Previsão de Sucesso Musical")
+        self.root.geometry("1140x740")
         self.root.minsize(980, 660)
 
         self._configurar_estilo()
 
-        # Carregar modelo exportado e dataset original
         self.caminho_modelo, self.caminho_tratado, self.caminho_original = localizar_caminhos()
         self.artefato = carregar_ou_exportar_modelo(self.caminho_modelo, self.caminho_tratado)
 
@@ -182,7 +246,7 @@ class SistemaBillboardApp:
             "HeaderTitle.TLabel",
             background="#1e293b",
             foreground="#f8fafc",
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 16, "bold"),
         )
         style.configure(
             "HeaderSub.TLabel",
@@ -190,64 +254,56 @@ class SistemaBillboardApp:
             foreground="#cbd5e1",
             font=("Segoe UI", 10),
         )
-        style.configure("CardTitle.TLabel", font=("Segoe UI", 11, "bold"), foreground="#0f172a")
-        style.configure("PredBig.TLabel", font=("Segoe UI", 13, "bold"), foreground="#1d4ed8")
+        style.configure("CardTitle.TLabel", font=("Segoe UI", 12, "bold"), foreground="#0f172a")
+        style.configure("PredBig.TLabel", font=("Segoe UI", 14, "bold"), foreground="#1d4ed8")
         style.configure("RealLabel.TLabel", font=("Segoe UI", 10, "bold"), foreground="#334155")
-        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(12, 6))
-        style.configure("Treeview", rowheight=26, font=("Segoe UI", 9))
+        style.configure("InfoMuted.TLabel", font=("Segoe UI", 9), foreground="#475569")
+        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8))
+        style.configure("Treeview", rowheight=27, font=("Segoe UI", 9))
         style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
 
     def _construir_interface(self):
-        # Barra de cabeçalho
-        header = ttk.Frame(self.root, style="Header.TFrame", padding=(18, 12))
+        header = ttk.Frame(self.root, style="Header.TFrame", padding=(20, 14))
         header.pack(fill="x")
 
         ttk.Label(
             header,
-            text="Billboard Hot 100 — Previsão de Sucesso Musical (Random Forest)",
+            text="Previsão de Sucesso Musical — Billboard Hot 100",
             style="HeaderTitle.TLabel",
         ).pack(anchor="w")
 
         texto_sub = (
-            f"Modelo exportado: {self.caminho_modelo.name}   |   "
-            f"Acurácia de validação (30%): {self.acuracia * 100:.2f}%   |   "
-            f"Músicas disponíveis para consulta: {len(self.df_original):,}".replace(",", ".")
+            f"Modelo: Floresta Aleatória (Random Forest)   |   "
+            f"Acurácia na validação: {self.acuracia * 100:.2f}%   |   "
+            f"Catálogo disponível: {len(self.df_original):,} músicas".replace(",", ".")
         )
-        ttk.Label(header, text=texto_sub, style="HeaderSub.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(header, text=texto_sub, style="HeaderSub.TLabel").pack(anchor="w", pady=(3, 0))
 
-        # Abas principais
         self.notebook = ttk.Notebook(self.root)
         self.notebook.pack(fill="both", expand=True, padx=12, pady=10)
 
         self.aba_existente = ttk.Frame(self.notebook, padding=10)
         self.aba_externa = ttk.Frame(self.notebook, padding=10)
 
-        self.notebook.add(
-            self.aba_existente,
-            text="  1. Buscar e Prever Música do Dataset  ",
-        )
-        self.notebook.add(
-            self.aba_externa,
-            text="  2. Prever Música Externa (Atributos Manuais)  ",
-        )
+        self.notebook.add(self.aba_existente, text="  1. Músicas do Catálogo (Billboard)  ")
+        self.notebook.add(self.aba_externa, text="  2. Testar Música Externa (Fora do Catálogo)  ")
 
         self._construir_aba_existente()
         self._construir_aba_externa()
 
     def _construir_aba_existente(self):
-        # Painel dividido: Esquerda (Busca e Tabela) | Direita (Campos e Resultado da Previsão)
         paned = ttk.PanedWindow(self.aba_existente, orient="horizontal")
         paned.pack(fill="both", expand=True)
 
         painel_esq = ttk.Frame(paned, padding=(4, 4))
-        painel_dir = ttk.Frame(paned, padding=(8, 4))
+        painel_dir = ttk.Frame(paned, padding=(10, 4))
         paned.add(painel_esq, weight=3)
         paned.add(painel_dir, weight=2)
 
-        # --- ESQUERDA: Busca + Lista de Músicas do Dataset ---
+        # --- ESQUERDA: Busca e Tabela ---
         quadro_busca = ttk.LabelFrame(
             painel_esq,
-            text=" Pesquisar no Dataset Original (clique em uma música para carregar) ",
+            text=" Pesquisar Música no Catálogo (clique em uma linha para prever) ",
             padding=10,
         )
         quadro_busca.pack(fill="both", expand=True)
@@ -255,21 +311,20 @@ class SistemaBillboardApp:
         linha_filtro = ttk.Frame(quadro_busca)
         linha_filtro.pack(fill="x", pady=(0, 8))
 
-        ttk.Label(linha_filtro, text="Filtro (música ou artista):").pack(side="left", padx=(0, 6))
+        ttk.Label(linha_filtro, text="Buscar (música ou artista):").pack(side="left", padx=(0, 6))
         self.var_filtro = tk.StringVar()
         entrada_filtro = ttk.Entry(linha_filtro, textvariable=self.var_filtro)
         entrada_filtro.pack(side="left", fill="x", expand=True, padx=(0, 6))
         entrada_filtro.bind("<KeyRelease>", lambda _e: self.filtrar_tabela())
         entrada_filtro.bind("<Return>", lambda _e: self.filtrar_tabela())
 
-        ttk.Button(linha_filtro, text="Filtrar", command=self.filtrar_tabela).pack(side="left", padx=(0, 4))
+        ttk.Button(linha_filtro, text="Buscar", command=self.filtrar_tabela).pack(side="left", padx=(0, 4))
         ttk.Button(
             linha_filtro,
             text="Limpar",
             command=lambda: (self.var_filtro.set(""), self.filtrar_tabela()),
         ).pack(side="left")
 
-        # Botões de acesso rápido para testar músicas conhecidas
         linha_exemplos = ttk.Frame(quadro_busca)
         linha_exemplos.pack(fill="x", pady=(0, 8))
         ttk.Label(linha_exemplos, text="Exemplos rápidos:").pack(side="left", padx=(0, 6))
@@ -278,7 +333,7 @@ class SistemaBillboardApp:
             ("Blinding Lights", "The Weeknd"),
             ("Rolling In The Deep", "Adele"),
             ("Circles", "Post Malone"),
-            ("Party Rock Anthem", "LMFAO Featuring Lauren Bennett & GoonRock"),
+            ("Work", "Rihanna Featuring Drake"),
         ]
         for musica_ex, artista_ex in exemplos:
             ttk.Button(
@@ -287,7 +342,6 @@ class SistemaBillboardApp:
                 command=lambda m=musica_ex, a=artista_ex: self.selecionar_exemplo(m, a),
             ).pack(side="left", padx=2)
 
-        # Tabela Treeview
         colunas_tree = ("song", "performer", "era", "pop", "tier")
         frame_tabela = ttk.Frame(quadro_busca)
         frame_tabela.pack(fill="both", expand=True)
@@ -300,15 +354,15 @@ class SistemaBillboardApp:
         )
         self.tree.heading("song", text="Música")
         self.tree.heading("performer", text="Artista")
-        self.tree.heading("era", text="Época")
+        self.tree.heading("era", text="Época Musical")
         self.tree.heading("pop", text="Pop.")
         self.tree.heading("tier", text="Classificação Real")
 
-        self.tree.column("song", width=185, anchor="w")
-        self.tree.column("performer", width=175, anchor="w")
-        self.tree.column("era", width=130, anchor="w")
-        self.tree.column("pop", width=50, anchor="center")
-        self.tree.column("tier", width=130, anchor="w")
+        self.tree.column("song", width=175, anchor="w")
+        self.tree.column("performer", width=165, anchor="w")
+        self.tree.column("era", width=180, anchor="w")
+        self.tree.column("pop", width=48, anchor="center")
+        self.tree.column("tier", width=155, anchor="w")
 
         scroll_y = ttk.Scrollbar(frame_tabela, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll_y.set)
@@ -322,69 +376,68 @@ class SistemaBillboardApp:
         self.lbl_contagem = ttk.Label(quadro_busca, text="")
         self.lbl_contagem.pack(anchor="w", pady=(6, 0))
 
-        # --- DIREITA: Entrada Manual + Resultado da Previsão ---
+        # --- DIREITA: Formulário + Resultado ---
         quadro_form = ttk.LabelFrame(
             painel_dir,
-            text=" Dados da Música Selecionada / Busca Direta ",
+            text=" Música Selecionada ",
             padding=10,
         )
         quadro_form.pack(fill="x", pady=(0, 8))
 
         ttk.Label(quadro_form, text="Nome da Música:").grid(row=0, column=0, sticky="w", pady=4)
         self.var_musica = tk.StringVar(value="Blinding Lights")
-        ent_musica = ttk.Entry(quadro_form, textvariable=self.var_musica, width=38)
+        ent_musica = ttk.Entry(quadro_form, textvariable=self.var_musica, width=36)
         ent_musica.grid(row=0, column=1, sticky="ew", padx=(8, 0), pady=4)
         ent_musica.bind("<Return>", lambda _e: self.prever_musica_existente())
 
         ttk.Label(quadro_form, text="Nome do Artista:").grid(row=1, column=0, sticky="w", pady=4)
         self.var_artista = tk.StringVar(value="The Weeknd")
-        ent_artista = ttk.Entry(quadro_form, textvariable=self.var_artista, width=38)
+        ent_artista = ttk.Entry(quadro_form, textvariable=self.var_artista, width=36)
         ent_artista.grid(row=1, column=1, sticky="ew", padx=(8, 0), pady=4)
         ent_artista.bind("<Return>", lambda _e: self.prever_musica_existente())
 
         quadro_form.columnconfigure(1, weight=1)
 
-        btn_prever = ttk.Button(
+        ttk.Button(
             quadro_form,
-            text="Prever Classificação com Random Forest",
+            text="Prever Classificação da Música",
             style="Primary.TButton",
             command=self.prever_musica_existente,
-        )
-        btn_prever.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 2))
+        ).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 2))
 
-        # Quadro de Resultado
         quadro_res = ttk.LabelFrame(
             painel_dir,
-            text=" Resultado da Previsão do Modelo ",
-            padding=10,
+            text=" Resultado da Previsão ",
+            padding=12,
         )
         quadro_res.pack(fill="both", expand=True)
 
-        self.lbl_musica_res = ttk.Label(quadro_res, text="Selecione ou busque uma música", style="CardTitle.TLabel")
+        self.lbl_musica_res = ttk.Label(quadro_res, text="Selecione uma música", style="CardTitle.TLabel", wraplength=400)
         self.lbl_musica_res.pack(anchor="w")
 
-        self.lbl_previsao_res = ttk.Label(quadro_res, text="Previsão: —", style="PredBig.TLabel", wraplength=390)
-        self.lbl_previsao_res.pack(anchor="w", pady=(6, 2))
+        self.lbl_previsao_res = ttk.Label(quadro_res, text="Previsão: —", style="PredBig.TLabel", wraplength=400)
+        self.lbl_previsao_res.pack(anchor="w", pady=(8, 2))
 
-        self.lbl_real_res = ttk.Label(quadro_res, text="Classificação real no dataset: —", style="RealLabel.TLabel")
+        self.lbl_real_res = ttk.Label(quadro_res, text="Classificação Real: —", style="RealLabel.TLabel")
         self.lbl_real_res.pack(anchor="w", pady=(0, 2))
 
         self.lbl_status_acerto = ttk.Label(quadro_res, text="", font=("Segoe UI", 9, "bold"))
         self.lbl_status_acerto.pack(anchor="w", pady=(0, 8))
 
         ttk.Separator(quadro_res, orient="horizontal").pack(fill="x", pady=6)
-        ttk.Label(quadro_res, text="Probabilidade estimada por categoria:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 4))
+        ttk.Label(quadro_res, text="Chance estimada em cada faixa:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 4))
 
         self.barras_prob = {}
         self.labels_prob = {}
         frame_probs = ttk.Frame(quadro_res)
         frame_probs.pack(fill="x", pady=(0, 8))
 
-        for i, classe in enumerate(self.classes):
-            ttk.Label(frame_probs, text=classe, width=22, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
-            barra = ttk.Progressbar(frame_probs, orient="horizontal", length=140, mode="determinate", maximum=100)
+        ordem_classes = ["historic_number_one", "top_ten_smash", "top_forty_hit", "hot_100_entry"]
+        for i, classe in enumerate(ordem_classes):
+            ttk.Label(frame_probs, text=TRADUCAO_CATEGORIAS[classe], width=28, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
+            barra = ttk.Progressbar(frame_probs, orient="horizontal", length=120, mode="determinate", maximum=100)
             barra.grid(row=i, column=1, sticky="ew", padx=6, pady=2)
-            lbl_p = ttk.Label(frame_probs, text="0.0%", width=8, anchor="e")
+            lbl_p = ttk.Label(frame_probs, text="0.0%", width=7, anchor="e")
             lbl_p.grid(row=i, column=2, sticky="e", pady=2)
             self.barras_prob[classe] = barra
             self.labels_prob[classe] = lbl_p
@@ -393,7 +446,7 @@ class SistemaBillboardApp:
         ttk.Separator(quadro_res, orient="horizontal").pack(fill="x", pady=6)
         ttk.Label(
             quadro_res,
-            text="Características musicais enviadas ao modelo:",
+            text="Perfil sonoro da música (dados enviados ao modelo):",
             font=("Segoe UI", 9, "bold"),
         ).pack(anchor="w", pady=(0, 4))
 
@@ -408,56 +461,77 @@ class SistemaBillboardApp:
         )
         self.txt_atributos.pack(fill="both", expand=True)
 
-        # Realizar previsão inicial do exemplo padrão
         self.root.after(100, self.prever_musica_existente)
 
     def _construir_aba_externa(self):
+        # Faixa explicativa simples no topo
+        aviso = ttk.Frame(self.aba_externa, padding=(4, 2, 4, 8))
+        aviso.pack(fill="x")
+        ttk.Label(
+            aviso,
+            text=(
+                "Para músicas que não estão na base da Billboard, o modelo precisa das características musicais "
+                "(como energia, dançabilidade e ritmo). Use um perfil pronto abaixo ou preencha os valores manualmente:"
+            ),
+            style="InfoMuted.TLabel",
+            wraplength=1060,
+        ).pack(anchor="w")
+
+        # Barra de perfis prontos para apresentação
+        barra_perfis = ttk.Frame(aviso)
+        barra_perfis.pack(fill="x", pady=(6, 0))
+        ttk.Label(barra_perfis, text="Preencher exemplo pronto:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 8))
+        for nome_perfil in PERFIS_EXTERNOS:
+            ttk.Button(
+                barra_perfis,
+                text=nome_perfil,
+                command=lambda np=nome_perfil: self.aplicar_perfil_externo(np),
+            ).pack(side="left", padx=3)
+
         frame_sup = ttk.Frame(self.aba_externa)
         frame_sup.pack(fill="both", expand=True)
 
         quadro_entradas = ttk.LabelFrame(
             frame_sup,
-            text=" Informar Características Musicais da Música Externa (Inédita) ",
+            text=" Características da Música Externa ",
             padding=12,
         )
-        quadro_entradas.pack(side="left", fill="both", expand=True, padx=(0, 8))
+        quadro_entradas.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
         quadro_saida_ext = ttk.LabelFrame(
             frame_sup,
-            text=" Previsão para a Música Externa ",
-            padding=12,
+            text=" Resultado da Previsão ",
+            padding=14,
         )
         quadro_saida_ext.pack(side="right", fill="both", expand=True)
 
         # Identificação
-        ttk.Label(quadro_entradas, text="Nome da Música:").grid(row=0, column=0, sticky="w", pady=3)
-        self.var_ext_musica = tk.StringVar(value="Midnight Horizon (Inédita)")
-        ttk.Entry(quadro_entradas, textvariable=self.var_ext_musica, width=28).grid(row=0, column=1, sticky="ew", padx=6, pady=3)
+        ttk.Label(quadro_entradas, text="Nome da Música:").grid(row=0, column=0, sticky="w", pady=4)
+        self.var_ext_musica = tk.StringVar()
+        ttk.Entry(quadro_entradas, textvariable=self.var_ext_musica, width=26).grid(row=0, column=1, sticky="ew", padx=6, pady=4)
 
-        ttk.Label(quadro_entradas, text="Nome do Artista:").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=3)
-        self.var_ext_artista = tk.StringVar(value="Aurora Synth")
-        ttk.Entry(quadro_entradas, textvariable=self.var_ext_artista, width=28).grid(row=0, column=3, sticky="ew", padx=6, pady=3)
+        ttk.Label(quadro_entradas, text="Nome do Artista:").grid(row=0, column=2, sticky="w", padx=(10, 0), pady=4)
+        self.var_ext_artista = tk.StringVar()
+        ttk.Entry(quadro_entradas, textvariable=self.var_ext_artista, width=26).grid(row=0, column=3, sticky="ew", padx=6, pady=4)
 
-        # Campos numéricos organizados em 2 colunas
         definicoes_campos = [
-            ("spotify_track_duration_ms", "Duração (ms):", "198000"),
-            ("spotify_track_popularity", "Popularidade Spotify (0–100):", "88"),
-            ("danceability", "Danceability (0–1):", "0.78"),
-            ("energy", "Energy (0–1):", "0.82"),
-            ("valence", "Valence (0–1):", "0.68"),
-            ("tempo", "Tempo (BPM):", "124.0"),
-            ("loudness", "Loudness (dB):", "-4.5"),
-            ("acousticness", "Acousticness (0–1):", "0.04"),
-            ("speechiness", "Speechiness (0–1):", "0.055"),
-            ("instrumentalness", "Instrumentalness (0–1):", "0.0"),
-            ("liveness", "Liveness (0–1):", "0.11"),
-            ("key", "Key (0–11):", "1"),
-            ("mode", "Mode (0=Menor, 1=Maior):", "1"),
-            ("time_signature", "Time Signature (ex: 4):", "4"),
+            ("duracao_s", "Duração (segundos):", "198"),
+            ("popularidade", "Popularidade (0 a 100):", "88"),
+            ("danceability", "Dançabilidade (0 a 1):", "0.78"),
+            ("energy", "Energia (0 a 1):", "0.82"),
+            ("valence", "Positividade / Astral (0 a 1):", "0.68"),
+            ("tempo", "Ritmo / Velocidade (BPM):", "124"),
+            ("loudness", "Volume Médio (dB):", "-4.5"),
+            ("acousticness", "Acústica (0 a 1):", "0.04"),
+            ("speechiness", "Presença de Fala/Rap (0 a 1):", "0.055"),
+            ("instrumentalness", "Instrumental (0 a 1):", "0.0"),
+            ("liveness", "Som Ao Vivo (0 a 1):", "0.11"),
+            ("key", "Tom Musical (0 a 11):", "1"),
+            ("time_signature", "Compasso (ex: 4):", "4"),
         ]
 
-        self.vars_numericas_ext = {}
-        for idx, (col, rotulo, padrao) in enumerate(definicoes_campos):
+        self.vars_externa = {}
+        for idx, (chave, rotulo, padrao) in enumerate(definicoes_campos):
             linha = (idx // 2) + 1
             col_base = (idx % 2) * 2
             ttk.Label(quadro_entradas, text=rotulo).grid(
@@ -467,66 +541,89 @@ class SistemaBillboardApp:
             ttk.Entry(quadro_entradas, textvariable=var, width=16).grid(
                 row=linha, column=col_base + 1, sticky="ew", padx=6, pady=4
             )
-            self.vars_numericas_ext[col] = var
+            self.vars_externa[chave] = var
 
-        # Categóricas: Explícita e Época
-        ttk.Label(quadro_entradas, text="Conteúdo Explícito:").grid(row=8, column=0, sticky="w", pady=6)
-        self.var_ext_explicita = tk.StringVar(value="Não (False)")
-        cb_exp = ttk.Combobox(
+        # Modo (Maior/Menor) na posição restante da grade
+        ttk.Label(quadro_entradas, text="Escala / Modo:").grid(row=7, column=2, sticky="w", padx=(10, 0), pady=4)
+        self.var_ext_mode = tk.StringVar(value="Maior (1)")
+        ttk.Combobox(
+            quadro_entradas,
+            textvariable=self.var_ext_mode,
+            values=["Maior (1)", "Menor (0)"],
+            state="readonly",
+            width=16,
+        ).grid(row=7, column=3, sticky="ew", padx=6, pady=4)
+
+        # Conteúdo Explícito e Época
+        ttk.Label(quadro_entradas, text="Letra Explícita:").grid(row=8, column=0, sticky="w", pady=6)
+        self.var_ext_explicita = tk.StringVar(value="Não")
+        ttk.Combobox(
             quadro_entradas,
             textvariable=self.var_ext_explicita,
-            values=["Não (False)", "Sim (True)"],
+            values=["Não", "Sim"],
             state="readonly",
-            width=20,
-        )
-        cb_exp.grid(row=8, column=1, sticky="ew", padx=6, pady=6)
+            width=18,
+        ).grid(row=8, column=1, sticky="ew", padx=6, pady=6)
 
         ttk.Label(quadro_entradas, text="Época Musical:").grid(row=8, column=2, sticky="w", padx=(10, 0), pady=6)
-        self.var_ext_epoca = tk.StringVar(value="hyper_streaming_short_form_era")
-        cb_epoca = ttk.Combobox(
+        self.var_ext_epoca = tk.StringVar(value="Hiper-Streaming Atual (2015+)")
+        ttk.Combobox(
             quadro_entradas,
             textvariable=self.var_ext_epoca,
-            values=list(TRADUCAO_EPOCAS.keys()),
+            values=list(TRADUCAO_EPOCAS.values()),
             state="readonly",
-            width=26,
-        )
-        cb_epoca.grid(row=8, column=3, sticky="ew", padx=6, pady=6)
+            width=28,
+        ).grid(row=8, column=3, sticky="ew", padx=6, pady=6)
 
         quadro_entradas.columnconfigure(1, weight=1)
         quadro_entradas.columnconfigure(3, weight=1)
 
         ttk.Button(
             quadro_entradas,
-            text="Prever Música Externa com Random Forest",
+            text="Prever Desempenho da Música Externa",
             style="Primary.TButton",
             command=self.prever_musica_externa,
         ).grid(row=9, column=0, columnspan=4, sticky="ew", pady=(14, 4))
 
-        # Painel de resultado externo
-        self.lbl_ext_titulo = ttk.Label(quadro_saida_ext, text="Informe os atributos e clique em Prever", style="CardTitle.TLabel")
+        # Painel de Resultado Externo
+        self.lbl_ext_titulo = ttk.Label(quadro_saida_ext, text="Aguardando previsão...", style="CardTitle.TLabel", wraplength=360)
         self.lbl_ext_titulo.pack(anchor="w")
 
         self.lbl_ext_previsao = ttk.Label(quadro_saida_ext, text="Previsão: —", style="PredBig.TLabel", wraplength=360)
-        self.lbl_ext_previsao.pack(anchor="w", pady=(10, 12))
+        self.lbl_ext_previsao.pack(anchor="w", pady=(10, 14))
 
-        ttk.Label(quadro_saida_ext, text="Probabilidades por categoria:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 6))
+        ttk.Separator(quadro_saida_ext, orient="horizontal").pack(fill="x", pady=6)
+        ttk.Label(quadro_saida_ext, text="Chance estimada em cada faixa:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(4, 6))
 
         self.barras_prob_ext = {}
         self.labels_prob_ext = {}
         frame_probs_ext = ttk.Frame(quadro_saida_ext)
         frame_probs_ext.pack(fill="x")
 
-        for i, classe in enumerate(self.classes):
-            ttk.Label(frame_probs_ext, text=classe, width=22, anchor="w").grid(row=i, column=0, sticky="w", pady=3)
-            barra = ttk.Progressbar(frame_probs_ext, orient="horizontal", length=140, mode="determinate", maximum=100)
-            barra.grid(row=i, column=1, sticky="ew", padx=6, pady=3)
-            lbl_p = ttk.Label(frame_probs_ext, text="0.0%", width=8, anchor="e")
-            lbl_p.grid(row=i, column=2, sticky="e", pady=3)
+        ordem_classes = ["historic_number_one", "top_ten_smash", "top_forty_hit", "hot_100_entry"]
+        for i, classe in enumerate(ordem_classes):
+            ttk.Label(frame_probs_ext, text=TRADUCAO_CATEGORIAS[classe], width=28, anchor="w").grid(row=i, column=0, sticky="w", pady=4)
+            barra = ttk.Progressbar(frame_probs_ext, orient="horizontal", length=120, mode="determinate", maximum=100)
+            barra.grid(row=i, column=1, sticky="ew", padx=6, pady=4)
+            lbl_p = ttk.Label(frame_probs_ext, text="0.0%", width=7, anchor="e")
+            lbl_p.grid(row=i, column=2, sticky="e", pady=4)
             self.barras_prob_ext[classe] = barra
             self.labels_prob_ext[classe] = lbl_p
         frame_probs_ext.columnconfigure(1, weight=1)
 
-        self.root.after(150, self.prever_musica_externa)
+        # Carregar primeiro perfil pronto na inicialização
+        self.root.after(150, lambda: self.aplicar_perfil_externo("Pop Dançante (Hit Atual)"))
+
+    def aplicar_perfil_externo(self, nome_perfil: str):
+        perfil = PERFIS_EXTERNOS[nome_perfil]
+        self.var_ext_musica.set(perfil["musica"])
+        self.var_ext_artista.set(perfil["artista"])
+        for chave, var in self.vars_externa.items():
+            var.set(perfil[chave])
+        self.var_ext_mode.set(perfil["mode"])
+        self.var_ext_explicita.set(perfil["explicita"])
+        self.var_ext_epoca.set(perfil["epoca"])
+        self.prever_musica_externa()
 
     def filtrar_tabela(self):
         termo = self.var_filtro.get().strip().casefold()
@@ -545,6 +642,8 @@ class SistemaBillboardApp:
             subconjunto = filtrado.head(150)
 
         for idx, linha in subconjunto.iterrows():
+            epoca_pt = TRADUCAO_EPOCAS.get(str(linha["musical_era"]), str(linha["musical_era"]))
+            tier_pt = TRADUCAO_CATEGORIAS.get(str(linha["chart_success_tier"]), str(linha["chart_success_tier"]))
             self.tree.insert(
                 "",
                 "end",
@@ -552,14 +651,14 @@ class SistemaBillboardApp:
                 values=(
                     linha["song"],
                     linha["performer"],
-                    linha["musical_era"],
+                    epoca_pt,
                     int(float(linha["spotify_track_popularity"])),
-                    linha["chart_success_tier"],
+                    tier_pt,
                 ),
             )
 
         self.lbl_contagem.config(
-            text=f"Exibindo {len(subconjunto)} de {total_encontrado:,} músicas encontradas (clique em uma linha para prever).".replace(",", ".")
+            text=f"Mostrando {len(subconjunto)} de {total_encontrado:,} músicas encontradas (clique em uma linha para testar).".replace(",", ".")
         )
 
     def selecionar_exemplo(self, musica: str, artista: str):
@@ -589,7 +688,7 @@ class SistemaBillboardApp:
         nome_artista = self.var_artista.get().strip()
 
         if not nome_musica:
-            messagebox.showwarning("Atenção", "Digite o nome da música para pesquisar no dataset.")
+            messagebox.showwarning("Atenção", "Digite o nome da música para pesquisar no catálogo.")
             return
 
         chave_m = nome_musica.casefold()
@@ -614,8 +713,8 @@ class SistemaBillboardApp:
         if resultado.empty:
             messagebox.showinfo(
                 "Música não encontrada",
-                f"Não foi encontrada a música '{nome_musica}' (artista: '{nome_artista}') no dataset.\n\n"
-                "Dica: use a barra de filtro à esquerda para pesquisar pelo nome parcial ou teste na Aba 2 como música externa.",
+                f"Não foi encontrada a música '{nome_musica}' (artista: '{nome_artista}') no catálogo.\n\n"
+                "Use a barra de busca à esquerda ou teste na aba 'Testar Música Externa'.",
             )
             return
 
@@ -647,7 +746,7 @@ class SistemaBillboardApp:
             )
         else:
             self.lbl_status_acerto.config(
-                text="ℹ Previsão baseada no perfil acústico diverge da categoria histórica.",
+                text="ℹ A previsão difere da categoria histórica real.",
                 foreground="#b45309",
             )
 
@@ -656,14 +755,17 @@ class SistemaBillboardApp:
             self.barras_prob[classe]["value"] = pct
             self.labels_prob[classe].config(text=f"{pct:.1f}%")
 
+        explicita_pt = "Sim" if str(linha["spotify_track_explicit"]).strip().lower() == "true" else "Não"
+        epoca_pt = TRADUCAO_EPOCAS.get(str(linha["musical_era"]), str(linha["musical_era"]))
+
         resumo_texto = (
-            f"Duração       : {float(linha['spotify_track_duration_ms'])/1000:.1f} s ({int(float(linha['spotify_track_duration_ms']))} ms)\n"
+            f"Duração       : {float(linha['spotify_track_duration_ms'])/1000:.1f} s\n"
             f"Popularidade  : {int(float(linha['spotify_track_popularity']))} / 100\n"
-            f"Danceability  : {float(linha['danceability']):.3f}   |   Energy       : {float(linha['energy']):.3f}\n"
-            f"Valence       : {float(linha['valence']):.3f}   |   Tempo (BPM)  : {float(linha['tempo']):.1f}\n"
-            f"Loudness (dB) : {float(linha['loudness']):.2f}   |   Acousticness : {float(linha['acousticness']):.4f}\n"
-            f"Speechiness   : {float(linha['speechiness']):.4f}   |   Liveness     : {float(linha['liveness']):.4f}\n"
-            f"Explícita     : {linha['spotify_track_explicit']}   |   Época        : {linha['musical_era']}"
+            f"Dançabilidade : {float(linha['danceability']):.2f}   |   Energia      : {float(linha['energy']):.2f}\n"
+            f"Positividade  : {float(linha['valence']):.2f}   |   Ritmo (BPM)  : {float(linha['tempo']):.1f}\n"
+            f"Volume (dB)   : {float(linha['loudness']):.2f}   |   Acústica     : {float(linha['acousticness']):.3f}\n"
+            f"Fala / Rap    : {float(linha['speechiness']):.3f}   |   Ao Vivo      : {float(linha['liveness']):.3f}\n"
+            f"Explícita     : {explicita_pt}    |   Época        : {epoca_pt}"
         )
         self.txt_atributos.config(state="normal")
         self.txt_atributos.delete("1.0", "end")
@@ -672,18 +774,37 @@ class SistemaBillboardApp:
 
     def prever_musica_externa(self):
         try:
-            dados = {}
-            for col, var in self.vars_numericas_ext.items():
-                dados[col] = float(var.get().strip().replace(",", "."))
+            valores = {
+                chave: float(var.get().strip().replace(",", "."))
+                for chave, var in self.vars_externa.items()
+            }
         except ValueError:
             messagebox.showerror(
                 "Valor inválido",
-                "Todos os atributos musicais numéricos devem conter números válidos.",
+                "Todos os campos numéricos devem conter apenas números válidos (use ponto ou vírgula).",
             )
             return
 
-        dados["spotify_track_explicit"] = "Sim" in self.var_ext_explicita.get()
-        dados["musical_era"] = self.var_ext_epoca.get().strip()
+        dados = {
+            "spotify_track_duration_ms": valores["duracao_s"] * 1000.0,
+            "spotify_track_popularity": valores["popularidade"],
+            "danceability": valores["danceability"],
+            "energy": valores["energy"],
+            "valence": valores["valence"],
+            "tempo": valores["tempo"],
+            "loudness": valores["loudness"],
+            "acousticness": valores["acousticness"],
+            "speechiness": valores["speechiness"],
+            "instrumentalness": valores["instrumentalness"],
+            "liveness": valores["liveness"],
+            "key": valores["key"],
+            "mode": 1.0 if "1" in self.var_ext_mode.get() else 0.0,
+            "time_signature": valores["time_signature"],
+            "spotify_track_explicit": self.var_ext_explicita.get() == "Sim",
+            "musical_era": EPOCA_PARA_CHAVE.get(
+                self.var_ext_epoca.get(), "hyper_streaming_short_form_era"
+            ),
+        }
 
         registro_df = pd.DataFrame([dados])
         entrada = self._preparar_entrada(registro_df)
@@ -709,4 +830,3 @@ if __name__ == "__main__":
     janela = tk.Tk()
     app = SistemaBillboardApp(janela)
     janela.mainloop()
-
